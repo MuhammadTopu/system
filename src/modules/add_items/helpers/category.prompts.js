@@ -1,5 +1,5 @@
 // Prompts and answer handling for the Home and Other (stored as "Custom") categories.
-// Vehicles keep their own fixed-list flow in add_iteams.controller.js.
+// Vehicles keep their own fixed-list flow in question.service.js and task.service.js.
 
 import { systemLabel } from "./home.systems.js";
 

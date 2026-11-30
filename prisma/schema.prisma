@@ -337,6 +337,9 @@ model Item {
   user_notes               String?
   service_intervals        String[]
   forum_suggestions        Json?
+  // true once the premium data (full service intervals + forum suggestions) exists.
+  // False for items added while the user was free: the app offers "Generate" for those.
+  premium_generated        Boolean   @default(false)
 
   // Home
   property_type String?

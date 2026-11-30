@@ -7,6 +7,7 @@ import {
     getItemById,
     generateTasks,
     generateQuestions,
+    generateItemPremiumData,
     uploadReceipt,
     getAllTasksForAnItem,
     getAlltasksForAuser,
@@ -16,7 +17,7 @@ import {
     deleteItem,
     submitAnswers,
     changeTaskStatus
-} from './add_iteams.controller.js';
+} from './add_items.controller.js';
 const router = express.Router();
 
 router.post('/add-item', verifyUser("USER"), upload.single('img'), addItem);
@@ -25,6 +26,9 @@ router.get('/get-all-items', verifyUser("USER"), getAllItems);
 
 //get all comleted tasks
 // router.get('/get-all-completed-tasks', verifyUser("USER"), getAllcomletedTasksForUser);
+
+//generate the missing premium data (service intervals, forum suggestions) for an item
+router.post("/:id/generate", verifyUser("USER"), generateItemPremiumData);
 
 //generate questions for an item
 router.post("/:id/questions", verifyUser("USER"), generateQuestions);

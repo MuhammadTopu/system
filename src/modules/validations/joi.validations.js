@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { HOME_SYSTEM_SLUGS } from "../add_items/home.systems.js";
+import { HOME_SYSTEM_SLUGS } from "../add_items/helpers/home.systems.js";
 
 // Optional text fields: forms often send "" for an untouched input.
 const optionalText = () => Joi.string().allow("").optional();

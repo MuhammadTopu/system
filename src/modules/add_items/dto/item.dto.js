@@ -46,6 +46,8 @@ export const toItemSummary = (item) => {
     category: categoryLabel(item.category),
     name: item.name,
     user_notes: item.user_notes ?? null,
+    // false = added while free; the app shows "Generate" for these only
+    premium_generated: item.premium_generated ?? false,
     ...pick(item, fields.summary),
   };
 };

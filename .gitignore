@@ -12,3 +12,6 @@ pnpm-debug.log*
 .env.*
 !.env.example
 .DS_Store
+
+# Local test helper: grants premium without payment
+prisma/admin_test.js

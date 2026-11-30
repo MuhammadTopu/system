@@ -1,4 +1,4 @@
-import { openAiPost, parseJsonResponse } from "../../common/helper/openai.helper.js";
+import { openAiPost, parseJsonResponse } from "../../../common/helper/openai.helper.js";
 
 // Shop suggestions come from the AI, based on the user's city / ZIP. The AI has no
 // live map data, so these are SUGGESTIONS, not verified listings: they carry no
