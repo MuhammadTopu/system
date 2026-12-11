@@ -153,6 +153,24 @@ export const admin_send_notification = Joi.object({
     }),
 });
 
+// Admin CRUD on the one-time codes (the "temp" table).
+const otpCode = () =>
+    Joi.string().pattern(/^([0-9]{4}|[0-9]{6})$/).messages({
+        "string.pattern.base": "OTP must be 6 digits",
+    });
+
+export const admin_create_otp = Joi.object({
+    email: Joi.string().trim().email().required(),
+    otp: otpCode().optional(), // left out: the server makes a random 6-digit code
+    expires_in_minutes: Joi.number().integer().min(1).max(1440).default(15),
+});
+
+export const admin_update_otp = Joi.object({
+    otp: otpCode().optional(),
+    expires_at: Joi.date().iso().optional(),
+    is_verified: Joi.boolean().optional(),
+}).min(1).messages({ "object.min": "Send at least one of: otp, expires_at, is_verified" });
+
 export const delete_account = Joi.object({
     password: Joi.string().allow("", null).optional(),
     reason: Joi.string().trim().max(500).allow("", null).optional(),

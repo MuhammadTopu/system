@@ -1,13 +1,10 @@
 import dotenv from "dotenv";
 import validator from "validator";
-import puppeteer from "puppeteer";
 import { PrismaClient } from "@prisma/client";
 import path from "path";
 import { fileURLToPath } from "url";
 import pkg from "jsonwebtoken";
-import {
-  generateUserListHtml,
-} from "../../../constants/email_message.js";
+import { buildTablePdf, formatDate, badge, COLORS } from "../../../common/helper/pdf.helper.js";
 
 const prisma = new PrismaClient();
 const { sign, verify } = pkg;
@@ -23,20 +20,67 @@ export class UserManagementService {
     this.adminRepository = new AdminRepository();
   }
   // get all users with pagination, sorting, and filtering
-  async getAllUsers({ page = 1, limit = 10 }) {
+  // ?page &limit &search (name/email) &status &role (normal|premium) &deleted (true|false)
+  async getAllUsers(query = {}) {
+    // query strings arrive as text, so turn them into numbers first
+    const toInt = (v, fallback) => {
+      const n = Number.parseInt(v, 10);
+      return Number.isInteger(n) && n > 0 ? n : fallback;
+    };
+    const page = toInt(query.page, 1);
+    const limit = Math.min(toInt(query.limit, 10), 100);
     const skip = (page - 1) * limit;
+    const search = String(query.search || "").trim();
+
+    const where = {
+      type: "USER",
+      ...(["active", "inactive", "expired", "suspended"].includes(query.status)
+        ? { status: query.status }
+        : {}),
+      ...(["normal", "premium"].includes(query.role) ? { role: query.role } : {}),
+      ...(query.deleted === "true" ? { deleted_at: { not: null } } : {}),
+      ...(query.deleted === "false" ? { deleted_at: null } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { email: { contains: search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({
-        where: { type: "USER" },
+        where,
         skip,
         take: limit,
         orderBy: { created_at: "desc" },
+        // select (not include) so the password hash and 2FA secret never leave the DB
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          status: true,
+          role: true,
+          avatar: true,
+          phone_number: true,
+          country: true,
+          city: true,
+          provider: true,
+          is_subscribed: true,
+          subscription_status: true,
+          subscribed_at: true,
+          subscription_valid_until: true,
+          created_at: true,
+          updated_at: true,
+          deleted_at: true,
+          deletion_reason: true,
+          _count: { select: { Item: true, Tasks: true } },
+        },
       }),
 
-      prisma.user.count({
-        where: { type: "USER" },
-      }),
+      prisma.user.count({ where }),
     ]);
 
     const formattedUsers = users.map((user) => ({
@@ -44,7 +88,21 @@ export class UserManagementService {
       name: user.name,
       email: user.email,
       status: user.status,
+      role: user.role,
+      avatar: user.avatar,
+      phone_number: user.phone_number,
+      country: user.country,
+      city: user.city,
+      // "email" for email + password, otherwise "google.com" or "apple.com"
+      login_method: user.provider || "email",
+      is_subscribed: Boolean(user.is_subscribed),
+      subscription_status: user.subscription_status,
+      subscribed_at: user.subscribed_at,
+      subscription_valid_until: user.subscription_valid_until,
+      items_count: user._count.Item,
+      tasks_count: user._count.Tasks,
       created_at: user.created_at,
+      updated_at: user.updated_at,
       deleted_at: user.deleted_at,
       deletion_reason: user.deletion_reason,
     }));
@@ -55,13 +113,13 @@ export class UserManagementService {
       users: formattedUsers,
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
+        page,
+        limit,
         totalPages,
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1,
-        nextPage: page < totalPages ? Number(page) + 1 : null,
-        prevPage: page > 1 ? Number(page) - 1 : null,
+        nextPage: page < totalPages ? page + 1 : null,
+        prevPage: page > 1 ? page - 1 : null,
       },
     };
   }
@@ -77,20 +135,32 @@ export class UserManagementService {
       };
     }
 
-    const htmlContent = generateUserListHtml(users);
-
-    const browser = await puppeteer.launch();
-
-    const page = await browser.newPage();
-
-    await page.setContent(htmlContent);
-
-    const pdfBuffer = await page.pdf({
-      format: "A3",
-      printBackground: true,
+    const pdfBuffer = await buildTablePdf({
+      title: "User List",
+      headerColor: "#4299e1",
+      subtitle: "All registered users in the system",
+      columns: [
+        { header: "ID", width: 150 },
+        { header: "Name", width: "*" },
+        { header: "Email", width: "*" },
+        { header: "Status", width: 70 },
+        { header: "Subscribed", width: 70 },
+        { header: "Joined", width: 80 },
+      ],
+      rows: users.map((user) => [
+        user.id,
+        user.name || "N/A",
+        user.email,
+        badge(user.status, user.status === "active"),
+        {
+          text: user.is_subscribed ? "Yes" : "No",
+          bold: true,
+          color: user.is_subscribed ? COLORS.green : "#e53e3e",
+        },
+        formatDate(user.created_at),
+      ]),
+      footerLines: [`Total: ${users.length} users`],
     });
-
-    await browser.close();
 
     return {
       statusCode: 200,

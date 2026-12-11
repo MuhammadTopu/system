@@ -153,7 +153,7 @@ export const verifyForgotPasswordOTP = async (req, res, next) => {
 
     const { email, otp } = value;
 
-    const result = await userService.verifyForgotPasswordOTP(otp, email);
+    const result = await userService.verifyForgotPasswordOTP({ otp, email });
 
     return res.status(result.statusCode).json(result.data);
   } catch (error) {
@@ -170,7 +170,7 @@ export const resetPassword = async (req, res, next) => {
       return res.status(400).json({ message: error.details[0].message });
     }
 
-    const { newPassword } = value;
+    const { new_password: newPassword } = value;
 
     const result = await userService.resetPassword({
       token,

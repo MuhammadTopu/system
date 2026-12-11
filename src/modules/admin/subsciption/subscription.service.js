@@ -1,13 +1,10 @@
 import dotenv from "dotenv";
 import validator from "validator";
-import puppeteer from "puppeteer";
 import { PrismaClient } from "@prisma/client";
 import path from "path";
 import { fileURLToPath } from "url";
 import pkg from "jsonwebtoken";
-import {
-  generateSubscriptionHtml,
-} from "../../../constants/email_message.js";
+import { buildTablePdf, formatDate, COLORS } from "../../../common/helper/pdf.helper.js";
 
 const prisma = new PrismaClient();
 const { sign, verify } = pkg;
@@ -119,31 +116,44 @@ export class SubscriptionService {
       };
     }
 
-    const htmlContent = generateSubscriptionHtml(subscriptions);
+    const count = (status) => subscriptions.filter((s) => s.status === status).length;
 
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    const pdfBuffer = await buildTablePdf({
+      title: "Subscription Report",
+      headerColor: "#3498db",
+      centerTitle: true,
+      columns: [
+        { header: "User", width: "*" },
+        { header: "Plan", width: 90 },
+        { header: "Amount", width: 70 },
+        { header: "Start Date", width: 80 },
+        { header: "End Date", width: 80 },
+        { header: "Status", width: 70 },
+        { header: "Last Payment", width: 85 },
+      ],
+      rows: subscriptions.map((sub) => {
+        const price = sub.price ?? sub.service?.price ?? 0;
+        return [
+          {
+            text: [
+              { text: `${sub.user?.name || "N/A"}\n` },
+              { text: sub.user?.email || "N/A", color: COLORS.link },
+            ],
+          },
+          sub.service?.name || sub.plan || "N/A",
+          { text: "$" + Number(price).toFixed(2), color: COLORS.amount, bold: true },
+          formatDate(sub.start_date),
+          formatDate(sub.end_date),
+          { text: sub.status, bold: true, color: sub.status === "Active" ? "#27ae60" : sub.status === "Ended" ? "#e74c3c" : "#2d3748" },
+          formatDate(sub.SubscriptionEvent?.[0]?.event_timestamp || sub.created_at),
+        ];
+      }),
+      footerLines: [
+        `Total Subscriptions: ${subscriptions.length}`,
+        `Active Subscriptions: ${count("Active")}`,
+        `Ended Subscriptions: ${count("Ended")}`,
+      ],
     });
-
-    const page = await browser.newPage();
-
-    await page.setContent(htmlContent, {
-      waitUntil: "networkidle0",
-    });
-
-    const pdfBuffer = await page.pdf({
-      format: "A3",
-      printBackground: true,
-      margin: {
-        top: "20mm",
-        right: "5mm",
-        bottom: "20mm",
-        left: "5mm",
-      },
-    });
-
-    await browser.close();
 
     return {
       statusCode: 200,

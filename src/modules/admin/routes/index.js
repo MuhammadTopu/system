@@ -7,6 +7,8 @@ import feedbackRoutes from "../feedback-support/feedback.route.js";
 import plansRoutes from "../plans/plans.route.js";
 import notificationRoutes from "../notifications/notification.route.js";
 import reportRoutes from "../reports/report.route.js";
+import oneTimeCodeRoutes from "../one-time-codes/one-time-codes.route.js";
+import paymentTransactionRoutes from "../payment-transactions/payment-transactions.route.js";
 
 const router = express.Router();
 
@@ -19,5 +21,7 @@ router.use("/feedback", feedbackRoutes);
 router.use("/plans", plansRoutes);
 router.use("/notifications", notificationRoutes);
 router.use("/reports", reportRoutes);
+router.use("/one-time-codes", oneTimeCodeRoutes);
+router.use("/payment-transactions", paymentTransactionRoutes);
 
 export default router;
