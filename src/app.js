@@ -22,6 +22,7 @@ app.use(
       "https://f7acfea4e102.ngrok-free.app",
       "https://maintenance-genie-72uvp6qac-bbsfullstacks-projects.vercel.app/admin",
       "https://maintenance-genie-bay.vercel.app",
+      "https://maintance-genie-dashboard-sooty.vercel.app",
       "https://cleint-sys1.vercel.app/",
     ],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
