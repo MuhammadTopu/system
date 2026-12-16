@@ -1,4 +1,4 @@
-# Maintenance Genie: Admin Dashboard API (39 admin endpoints + 3 forgot-password endpoints)
+# Maintenance Genie: Admin Dashboard API (41 admin endpoints + 3 forgot-password endpoints)
 
 Base URL: `{BACKEND_URL}/api/admin` (the backend runs on port 8787).
 Every endpoint needs `Authorization: Bearer <admin access token>` unless it says **public**.
@@ -18,8 +18,9 @@ Bodies and responses are JSON, except the two PDF downloads and the image upload
 | [10. App reports](#10-app-reports) | `GET /reports`, `GET /reports/:id`, `PATCH /reports/:id` |
 | [11. One-time codes](#11-one-time-codes-admin-crud) | `GET /one-time-codes`, `POST /one-time-codes`, `GET /one-time-codes/:id`, `PATCH /one-time-codes/:id`, `DELETE /one-time-codes/:id` |
 | [12. Payment transactions](#12-payment-transactions-read-only) | `GET /payment-transactions`, `GET /payment-transactions/:id` |
-| [13. Forgot password](#13-forgot-password-one-time-code) | `POST /api/users/forget_pass`, `POST /api/users/checkForgetPassOtp`, `POST /api/users/resetPass` (these are under `/api/users`) |
-| [14. Known problems](#14-things-to-check-before-you-rely-on-them) | read before you build |
+| [13. AI settings](#13-ai-settings-openai-keys-and-model) | `GET /ai-settings`, `PUT /ai-settings` |
+| [14. Forgot password](#14-forgot-password-one-time-code) | `POST /api/users/forget_pass`, `POST /api/users/checkForgetPassOtp`, `POST /api/users/resetPass` (these are under `/api/users`) |
+| [15. Known problems](#15-things-to-check-before-you-rely-on-them) | read before you build |
 
 ---
 
@@ -98,7 +99,7 @@ All five are `GET`, no params. All wrap the numbers in `data`.
 | Endpoint | Response | Meaning |
 |---|---|---|
 | `/get-total-users` | `{ success, message, data: { totalUsers } }` | number of normal (non-admin) users |
-| `/get-active-subscriptions-last-month` | `{ success, message, data: { activeSubscriptionsCount } }` | see the warning in section 14 |
+| `/get-active-subscriptions-last-month` | `{ success, message, data: { activeSubscriptionsCount } }` | see the warning in section 15 |
 | `/get-monthly-revenue` | `{ success, message, data: { _sum: { price } } }` | revenue of the **previous** calendar month |
 | `/thismonths` | `{ success, message, data: { _sum: { price } } }` | revenue of the **current** calendar month |
 | `/get-chart-data` | `{ success, message, data: { series } }` | chart data, below |
@@ -156,7 +157,7 @@ One file field named **`profilePicture`**. Max 5 MB, JPG, PNG or GIF.
   "data": { "id": "...", "name": "...", "email": "...", "avatar": "new-file.jpg", "imageUrl": "..." } }
 ```
 
-Do not use `imageUrl` (see section 14). Build the URL from `avatar` instead. Errors: `400` `"No image uploaded"`, `404` `"Admin not found"`.
+Do not use `imageUrl` (see section 15). Build the URL from `avatar` instead. Errors: `400` `"No image uploaded"`, `404` `"Admin not found"`.
 
 ### `PUT /update-admin-details`
 
@@ -262,7 +263,7 @@ If the settings row is missing, the response is still `200` and `data` is `{ "me
 Body: `{ "description": "...", "contact_email": "...", "contact_phone": "...", "time_zone": "..." }`
 
 200: `{ "success": true, "message": "Settings updated successfully", "data": { ...settings } }`.
-Check the field name warning in section 14 before relying on `time_zone`.
+Check the field name warning in section 15 before relying on `time_zone`.
 
 ### `GET /settings/get-all-admins`
 
@@ -659,7 +660,79 @@ Unknown values for `status` and `type` are ignored, not rejected. Newest first.
 
 ---
 
-## 13. Forgot password (one-time code)
+## 13. AI settings (OpenAI keys and model)
+
+The OpenAI settings the backend uses for every AI feature (item data, questions, tasks, receipts, shop suggestions). Base: `/api/admin/ai-settings`, admin token required.
+
+**How a value is chosen:** for each setting, a value saved here wins. If nothing is saved here, the backend uses the matching environment variable on the server. Clearing a saved value puts that setting back on the env value.
+
+| Field | Env variable it falls back to |
+|---|---|
+| `api_key` | `CHAT_GPT_API_KEY` |
+| `fallback_api_key` | `CHAT_GPT_FALL_BACK_API_KEY` (tried only when the main key's request fails) |
+| `model_name` | `CHAT_GPT_MODEL_NAME` |
+| `endpoint` | `CHAT_GPT_ENDPOINT` |
+
+> **The keys are encrypted in the database and never sent back.** Responses only show the last 4 characters (`••••a1b2`). The dashboard can never show or copy a full key, so a key field should always be an empty "enter a new key" input, not a pre-filled one.
+
+Changes apply within a few seconds, with no restart.
+
+### `GET /ai-settings`
+
+```json
+{
+  "success": true,
+  "message": "AI settings retrieved successfully",
+  "settings": {
+    "api_key":          { "configured": true, "source": "database", "preview": "••••a1b2", "database_value_unreadable": false },
+    "fallback_api_key": { "configured": true, "source": "env",      "preview": "••••c3d4", "database_value_unreadable": false },
+    "model_name": { "value": "gpt-4o", "source": "database" },
+    "endpoint":   { "value": "https://api.openai.com/v1/chat/completions", "source": "env" },
+    "encryption_key_source": "JWT_SECRET",
+    "updated_at": "2026-12-16T10:00:00.000Z",
+    "updated_by": "cmabc123xyz"
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `source` | `database` (saved here), `env` (server environment) or `none` (not set anywhere) |
+| `configured` | `true` when there is a key from either source |
+| `preview` | last 4 characters of the key in use, or `null` |
+| `database_value_unreadable` | `true` when a key was saved but can no longer be decrypted (the server secret changed). The env key is being used. Save the key again |
+| `model_name.value` | `null` when nothing is set. The backend then uses its built-in default for each feature |
+| `encryption_key_source` | which server secret encrypts the keys (see below) |
+
+### `PUT /ai-settings`
+
+Send at least one field. A field you leave out stays as it is. `""` or `null` clears the saved value so the env value is used again.
+
+```json
+{
+  "api_key": "sk-...",
+  "fallback_api_key": "sk-...",
+  "model_name": "gpt-4o",
+  "endpoint": "https://api.openai.com/v1/chat/completions"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `api_key`, `fallback_api_key` | 20 to 300 characters, no spaces |
+| `model_name` | up to 100 characters: letters, numbers and `. _ : / -` |
+| `endpoint` | an `https://` URL, up to 500 characters |
+
+200: the same `settings` object as `GET`, with the new state. Errors: `400` with the message, for example `"API key looks too short"`, `"Endpoint must be an https:// URL"` or `"Send at least one of: api_key, fallback_api_key, model_name, endpoint"`. A rejected request never echoes the key back.
+
+Things to know:
+- The endpoint receives the API key, so only enter an address you trust.
+- The receipt scanner and the forum suggestions keep their own fixed model (`gpt-4o`). The `model_name` setting applies to the other AI features, exactly where the env model applied before.
+- **Server secret:** keys are encrypted with `AI_SETTINGS_ENCRYPTION_KEY` from the server environment. Until that is set, `JWT_SECRET` is used (`encryption_key_source` shows which). Set a dedicated `AI_SETTINGS_ENCRYPTION_KEY` once and keep it, because changing the secret makes saved keys unreadable (the env keys are then used again).
+
+---
+
+## 14. Forgot password (one-time code)
 
 An admin who forgot their password gets a 6-digit one-time code by email, proves it, and sets a new password. There are three steps.
 
@@ -731,7 +804,7 @@ The counters are kept in the server's memory, so a server restart resets them.
 
 ---
 
-## 14. Things to check before you rely on them
+## 15. Things to check before you rely on them
 
 These come from reading the backend code. I did not run these against a live server, so confirm each one in your browser tools.
 

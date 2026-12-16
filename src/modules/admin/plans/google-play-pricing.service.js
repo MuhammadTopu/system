@@ -273,3 +273,43 @@ export const updateBasePlanPrices = async (priceUpdates) => {
 
   return summary;
 };
+
+// ---- Live USD prices -------------------------------------------------------
+// Reads the current US (USD) price of each base plan straight from Google Play,
+// so the admin panel never shows a stale number. Cached briefly, and returns
+// null (callers fall back to services.price) if Google is unreachable or not
+// configured.
+const LIVE_PRICE_TTL_MS = 5 * 60 * 1000;
+let livePriceCache = { at: 0, value: null };
+
+export const getLiveUsdPrices = async () => {
+  if (livePriceCache.value && Date.now() - livePriceCache.at < LIVE_PRICE_TTL_MS) {
+    return livePriceCache.value;
+  }
+
+  try {
+    const { packageName, productId } = getConfig();
+    const token = await getAccessToken();
+    const subscription = await callGoogle(
+      "GET",
+      `${BASE_URL}/applications/${packageName}/subscriptions/${productId}`,
+      token,
+    );
+
+    const prices = {};
+    for (const bp of subscription.basePlans ?? []) {
+      const us = bp.regionalConfigs?.find((rc) => rc.regionCode === "US");
+      if (us?.price?.units !== undefined) {
+        prices[`${productId}:${bp.basePlanId}`] = Number(
+          toNumber({ units: us.price.units, nanos: us.price.nanos ?? 0 }).toFixed(2),
+        );
+      }
+    }
+
+    livePriceCache = { at: Date.now(), value: prices };
+    return prices;
+  } catch (error) {
+    console.error("Could not read live Google Play prices:", error.message);
+    return livePriceCache.value; // stale value if we have one, otherwise null
+  }
+};

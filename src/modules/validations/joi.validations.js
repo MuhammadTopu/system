@@ -159,6 +159,26 @@ const otpCode = () =>
         "string.pattern.base": "OTP must be 6 digits",
     });
 
+// Admin: OpenAI settings. "" or null clears a saved value (the env value is used again).
+const aiKey = () =>
+  Joi.string().trim().pattern(/^\S+$/).min(20).max(300).allow("", null).messages({
+    "string.pattern.base": "API key must not contain spaces",
+    "string.min": "API key looks too short",
+  });
+export const admin_update_ai_settings = Joi.object({
+  api_key: aiKey(),
+  fallback_api_key: aiKey(),
+  model_name: Joi.string().trim().max(100).pattern(/^[A-Za-z0-9._:\/-]+$/).allow("", null).messages({
+    "string.pattern.base": "Model name can only use letters, numbers and . _ : / -",
+  }),
+  endpoint: Joi.string().trim().max(500).uri({ scheme: ["https"] }).allow("", null).messages({
+    "string.uriCustomScheme": "Endpoint must be an https:// URL",
+    "string.uri": "Endpoint must be an https:// URL",
+  }),
+})
+  .min(1)
+  .messages({ "object.min": "Send at least one of: api_key, fallback_api_key, model_name, endpoint" });
+
 export const admin_create_otp = Joi.object({
     email: Joi.string().trim().email().required(),
     otp: otpCode().optional(), // left out: the server makes a random 6-digit code

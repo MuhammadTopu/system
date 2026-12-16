@@ -90,6 +90,8 @@ If you can't find any services, respond with: { "maintenance_history": [] }
         max_tokens: 1000,
       },
       {
+        // the receipt scanner needs a vision model, so the dashboard model is not applied
+        keepModel: true,
         headers: {
           Authorization: `Bearer ${process.env.CHAT_GPT_API_KEY}`,
           "Content-Type": "application/json",

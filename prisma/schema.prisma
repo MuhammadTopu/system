@@ -449,6 +449,23 @@ model Services {
   @@map("services")
 }
 
+// OpenAI settings the admin can change from the dashboard (one row, id = "default").
+// A column left null means "use the environment variable instead".
+// The two keys are stored AES-256-GCM encrypted, never in plain text.
+model AiSettings {
+  id         String   @id @default("default")
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
+
+  api_key_encrypted          String? // CHAT_GPT_API_KEY
+  fallback_api_key_encrypted String? // CHAT_GPT_FALL_BACK_API_KEY
+  model_name                 String? // CHAT_GPT_MODEL_NAME
+  endpoint                   String? // CHAT_GPT_ENDPOINT
+  updated_by                 String? // id of the admin who last saved
+
+  @@map("ai_settings")
+}
+
 model General_Settings {
   id         String   @id @default(cuid())
   created_at DateTime @default(now())

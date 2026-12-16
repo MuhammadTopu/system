@@ -17,6 +17,7 @@ const __dirname = path.dirname(__filename);
 import AdminRepository from "../../../common/repository/admin.repository.js";
 import FileService from "../../../common/services/file.service.js";
 import UserRepository from "../../../common/repository/user.repository.js";
+import { getLiveUsdPrices } from "./google-play-pricing.service.js";
 
 export class PlansService {
   constructor() {
@@ -83,12 +84,20 @@ export class PlansService {
       };
     }
 
+    // Add the live Google Play USD price (null when unavailable). `price`
+    // itself is left untouched for existing clients.
+    const live = await getLiveUsdPrices();
+    const withLive = services.map((service) => ({
+      ...service,
+      live_price_usd: live?.[service.rc_product_id] ?? null,
+    }));
+
     return {
       statusCode: 200,
       data: {
         success: true,
         message: "Services retrieved successfully",
-        data: services,
+        data: withLive,
       },
     };
   }

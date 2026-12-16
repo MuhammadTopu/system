@@ -256,6 +256,7 @@ RETURN THIS EXACT JSON FORMAT
         response_format: { type: "json_object" },
       },
       {
+        keepModel: true, // this call has always used gpt-4o, whatever the model setting is
         headers: {
           Authorization: `Bearer ${process.env.CHAT_GPT_API_KEY || process.env.CHAT_GPT_FALL_BACK_API_KEY}`,
         },
